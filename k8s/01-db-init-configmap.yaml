@@ -1,0 +1,83 @@
+# סקריפטי האתחול של ה-DB (יוצרים סכמות וטבלאות בהפעלה הראשונה)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init
+data:
+  01-init-schemas.sql: |
+    -- ============================================================
+    -- 01-init-schemas.sql
+    -- Creates the schemas used for microservices-style separation.
+    -- Each module/service gets its own schema to keep data isolated.
+    -- ============================================================
+
+    -- Schema for User management service
+    CREATE SCHEMA IF NOT EXISTS user_service;
+
+    -- Schema for Booking management service
+    CREATE SCHEMA IF NOT EXISTS booking_service;
+
+    -- Grant usage to the default application user
+    -- (The user is configured via POSTGRES_USER env variable)
+    GRANT ALL PRIVILEGES ON SCHEMA user_service TO CURRENT_USER;
+    GRANT ALL PRIVILEGES ON SCHEMA booking_service TO CURRENT_USER;
+  02-user-service.sql: |
+    -- ============================================================
+    -- 02-user-service.sql
+    -- Tables for the User Service module within user_service schema.
+    -- ============================================================
+
+    SET search_path TO user_service;
+
+    -- Users table: core user entity
+    CREATE TABLE IF NOT EXISTS users (
+        id              BIGSERIAL       PRIMARY KEY,
+        username        VARCHAR(50)     NOT NULL UNIQUE,
+        email           VARCHAR(100)    NOT NULL UNIQUE,
+        password_hash   VARCHAR(255)    NOT NULL,
+        first_name      VARCHAR(50)     NOT NULL,
+        last_name       VARCHAR(50)     NOT NULL,
+        status          VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE',
+        created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- Index for common lookup patterns
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
+    CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
+    CREATE INDEX IF NOT EXISTS idx_users_status ON users (status);
+
+    -- Seed data for development/testing
+    INSERT INTO users (username, email, password_hash, first_name, last_name, status)
+    VALUES
+        ('johndoe', 'john.doe@example.com', '$2a$10$dummy_hash_for_seed_data_1', 'John', 'Doe', 'ACTIVE'),
+        ('janedoe', 'jane.doe@example.com', '$2a$10$dummy_hash_for_seed_data_2', 'Jane', 'Doe', 'ACTIVE'),
+        ('admin',   'admin@example.com',    '$2a$10$dummy_hash_for_seed_data_3', 'Admin', 'User', 'ACTIVE')
+    ON CONFLICT DO NOTHING;
+  03-booking-service.sql: |
+    -- ============================================================
+    -- 03-booking-service.sql
+    -- Tables for the Booking Service module within booking_service schema.
+    -- This is a sample schema to demonstrate multi-schema support.
+    -- ============================================================
+
+    SET search_path TO booking_service;
+
+    -- Bookings table: sample booking entity
+    CREATE TABLE IF NOT EXISTS bookings (
+        id              BIGSERIAL       PRIMARY KEY,
+        user_id         BIGINT          NOT NULL,
+        title           VARCHAR(200)    NOT NULL,
+        description     TEXT,
+        status          VARCHAR(20)     NOT NULL DEFAULT 'PENDING',
+        booking_date    DATE            NOT NULL,
+        start_time      TIME,
+        end_time        TIME,
+        created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- Index for common queries
+    CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
+    CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings (status);
+    CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings (booking_date);
