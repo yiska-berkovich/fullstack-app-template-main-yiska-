@@ -12,8 +12,7 @@ services:
       POSTGRES_DB: ${DB_NAME:-fullstack_db}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-    ports:
-      - "${DB_PORT:-5432}:5432"
+    # No "ports:" here on purpose - the DB is NOT reachable from the host or the frontend
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database:/docker-entrypoint-initdb.d    # Auto-run SQL scripts on first start
@@ -23,7 +22,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - app-network
+      - db-network
 
   # ---- User Service Backend (Port 8080) ----
   backend:
@@ -51,7 +50,8 @@ services:
       retries: 3
       start_period: 40s
     networks:
-      - app-network
+      - frontend-network
+      - db-network
 
   # ---- Booking Service Backend (Port 8081) ----
   backend-booking:
@@ -79,7 +79,8 @@ services:
       retries: 3
       start_period: 40s
     networks:
-      - app-network
+      - frontend-network
+      - db-network
 
   # ---- Frontend (Port 3000) ----
   frontend:
@@ -93,12 +94,17 @@ services:
       - backend
       - backend-booking
     networks:
-      - app-network
+      - frontend-network
 
 volumes:
   postgres_data:
     driver: local
 
 networks:
-  app-network:
+  # frontend <-> backends only (the frontend can NOT reach the DB)
+  frontend-network:
     driver: bridge
+  # backends <-> database only (internal: no access from outside)
+  db-network:
+    driver: bridge
+    internal: true
