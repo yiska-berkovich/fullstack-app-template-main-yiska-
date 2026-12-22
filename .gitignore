@@ -44,3 +44,6 @@ node_modules/
 
 # ---- Docker image archives ----
 *.tar
+# ---- Kubernetes: real secrets (local only; the repo keeps a demo-values file) ----
+k8s/*.local.yaml
+k8s/secret.yaml
