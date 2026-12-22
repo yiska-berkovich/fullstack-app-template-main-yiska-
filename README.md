@@ -4,7 +4,7 @@ A full-stack web application that manages users and bookings, containerized with
 
 Authors: Yiska Gabay & Yiska Berkovich
 
-Original template: _[add the link to the original repository here]_
+Original template: provided by the course instructor (the link is in the submission sheet).
 
 ## Architecture
 
@@ -92,23 +92,66 @@ Wait until every pod is `1/1 Running` and the PVC is `Bound`.
 
 ### 5. Open the application
 
+Directly through the frontend Service:
+
 ```bash
 kubectl port-forward service/frontend 8080:80
 ```
 
 Open http://localhost:8080.
 
+### 6. Production features (Stage C)
+
+- **ConfigMap and Secret:** non-sensitive settings are in ConfigMap `app-config`, credentials are in Secret `app-secret` (`k8s/00-config-secret.yaml`). The pods read them with `envFrom` and `secretKeyRef`.
+- **Probes:** every component has a readiness probe, and the backends and Postgres also have a liveness probe. The backends are checked on `/api/v1/users` and `/api/v1/bookings`.
+- **Resources and scaling:** every container has requests and limits, and the User Service backend runs with 2 replicas. The database is not scaled (see below).
+- **Ingress:** a single entry point routes `/api/v1/users` to `backend`, `/api/v1/bookings` to `backend-booking` and `/` to `frontend`.
+
+Enable the Ingress controller and the metrics server once:
+
+```bash
+minikube addons enable ingress
+minikube addons enable metrics-server
+kubectl get ingress
+```
+
+With the Docker driver on Windows, open a local tunnel to the controller and browse http://localhost:8080 :
+
+```bash
+kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
+```
+
+Logs and metrics:
+
+```bash
+kubectl logs -f -l app=backend --prefix
+kubectl top nodes
+kubectl top pods
+```
+
+### Secrets
+
+The password in `k8s/00-config-secret.yaml` is a **demo value** (`demo-password-change-me`). Never commit a real password. For a real environment, create the Secret locally instead:
+
+```bash
+kubectl create secret generic app-secret -n fullstack-app \
+  --from-literal=DB_USERNAME=<user> --from-literal=DB_PASSWORD=<real-password>
+```
+
+`k8s/secret.yaml` and `k8s/*.local.yaml` are listed in `.gitignore`.
+
 ### Manifests
 
 | File | Resource |
 |------|----------|
-| `00-secret.yaml` | Secret `db-secret` (demo credentials) |
+| `00-config-secret.yaml` | ConfigMap `app-config` and Secret `app-secret` (demo credentials) |
 | `01-db-init-configmap.yaml` | ConfigMap `db-init` with the SQL init scripts |
 | `02-postgres-pvc.yaml` | PersistentVolumeClaim `postgres-pvc` (1Gi) |
 | `03-postgres.yaml` | Postgres Deployment (1 replica, `Recreate`) and ClusterIP Service |
-| `04-backend.yaml` | User Service Deployment and ClusterIP Service |
+| `04-backend.yaml` | User Service Deployment (2 replicas, probes, resources) and ClusterIP Service |
 | `05-backend-booking.yaml` | Booking Service Deployment and ClusterIP Service |
 | `06-frontend.yaml` | Frontend Deployment and ClusterIP Service |
+| `ingress.yaml` | Ingress `app-ingress` (nginx) |
 
 ### Persistence test
 
